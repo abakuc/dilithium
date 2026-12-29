@@ -1,0 +1,12 @@
+{
+  "session":"session-1","register":"connector-1-import","vehicle":"vehicle-1",
+  "assignment":{"revision":1,"driver":"driver-1","fleet":"fleet-1","eligible":true,
+    "from":"2026-12-01T00:00:00Z","until":"2026-12-01T05:00:00Z"},
+  "tariffs":[{"revision":1,"rate":"700000","confirmed":true,
+    "from":"2026-12-01T00:00:00Z","until":"2026-12-01T05:00:00Z"}],
+  "events":[
+    {"id":"close","kind":"close","session":"session-1","register":"connector-1-import","seq":2,"at":"2026-12-01T05:00:00Z","wh":"133000"},
+    {"id":"open","kind":"open","session":"session-1","register":"connector-1-import","seq":1,"at":"2026-12-01T00:00:00Z","wh":"100000"},
+    {"id":"close","kind":"close","session":"session-1","register":"connector-1-import","seq":2,"at":"2026-12-01T05:00:00Z","wh":"133000"}
+  ]
+}

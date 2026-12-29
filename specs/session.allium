@@ -1,0 +1,56 @@
+-- allium: 3
+enum Flag { no | yes }
+enum Stage { observed | measured | proposed }
+entity Session {
+    stage: Stage
+    complete: Flag
+    consistent: Flag
+    eligible: Flag
+    covered: Flag
+    exact: Flag
+}
+given { item: Session }
+rule Reconstruct {
+    when: Reconstruct(complete, consistent)
+    requires: item.stage = observed
+    requires: complete = yes
+    requires: consistent = yes
+    ensures: item.stage = measured
+    ensures: item.complete = complete
+    ensures: item.consistent = consistent
+    ensures: item.eligible = no
+    ensures: item.covered = no
+    ensures: item.exact = no
+}
+rule Propose {
+    when: Propose(eligible, covered, exact)
+    requires: item.stage = measured
+    requires: eligible = yes
+    requires: covered = yes
+    requires: exact = yes
+    ensures: item.stage = proposed
+    ensures: item.complete = item.complete
+    ensures: item.consistent = item.consistent
+    ensures: item.eligible = eligible
+    ensures: item.covered = covered
+    ensures: item.exact = exact
+}
+invariant Measurement {
+    item.stage = observed or (item.complete = yes and item.consistent = yes)
+}
+invariant Credit {
+    item.stage = observed or item.stage = measured or (item.eligible = yes and item.covered = yes and item.exact = yes)
+}
+surface SessionView {
+    facing view: Session
+    exposes:
+        view.stage
+        view.complete
+        view.consistent
+        view.eligible
+        view.covered
+        view.exact
+    provides:
+        Reconstruct(complete: Flag, consistent: Flag)
+        Propose(eligible: Flag, covered: Flag, exact: Flag)
+}

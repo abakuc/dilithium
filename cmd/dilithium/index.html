@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dilithium · Charging session</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#153630;font:16px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:26px 5%}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #cbdbd4}b{font-size:21px;letter-spacing:-.6px}small,label,th{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase;color:#47655f}i{color:#248664;font-style:normal}h1{font-size:clamp(30px,5vw,48px);line-height:1.15;letter-spacing:-2px;margin:32px 0 10px}p{color:#47655f}section{background:white;border:1px solid #d7e1dc;border-radius:16px;padding:24px;margin:20px 0}h2{font-size:19px;margin:0}select,button{font:inherit;padding:10px 15px;border:1px solid #c1d5ca;border-radius:9px;background:white;color:#163c31;cursor:pointer}button{background:#134d40;color:white}table{width:100%;border-collapse:collapse;margin-top:18px;text-align:left}td,th{padding:12px 6px;border-bottom:1px solid #e5ece8}td{font-variant-numeric:tabular-nums}td:last-child,th:last-child{text-align:right}.scroll{overflow:auto}.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:24px;background:#103f35;color:white}.totals small{color:#b2d7cc}.totals strong{display:block;font-size:30px;font-weight:500;letter-spacing:-1px;margin-top:5px}code{display:block;font-size:13px;overflow-wrap:anywhere;color:#47655f}#notice{color:#8e391f}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}#ledger{background:#e0efda;padding:14px;border-radius:10px}select{max-width:100%}
+</style></head><body><main>
+<header><b><i>ϟ</i> Dilithium</b><small>Synthetic fleet · Local comparison</small></header>
+<h1>Charging session</h1><p>Inspect the meter events in arrival order, then reconstruct the session by device sequence.</p>
+<section><div class="row"><label for="case">Incoming events</label>
+<select id="case"><option value="fleet">Offline replay + duplicate</option><option value="gap">Missing close</option><option value="reset">Meter reset</option><option value="conflict">Conflicting duplicate</option><option value="forecast">Forecast tariff</option><option value="excluded">Ineligible driver</option><option value="split">Two confirmed rates</option></select></div>
+<div class="scroll"><table><thead><tr><th>Arrival</th><th>Event</th><th>Sequence</th><th>UTC</th><th>Meter · Wh</th></tr></thead><tbody id="events"></tbody></table></div>
+<div class="row"><p id="terms"></p><button id="run">Reconstruct session</button></div><div id="notice" role="alert"></div></section>
+<section class="totals" aria-live="polite"><div><small>Metered energy</small><strong id="energy">—</strong></div><div><small>Proposed credit</small><strong id="money">—</strong></div><div><small>Credit status</small><strong id="status">—</strong></div></section>
+<section><h2>Proposed postings</h2><div class="scroll"><table><thead><tr><th>Debit</th><th>Credit</th><th>Asset</th><th>Scale 7 units</th></tr></thead><tbody id="postings"></tbody></table></div><p>Evidence digest</p><code id="digest">—</code></section>
+<p id="ledger" hidden></p><details><summary>Inspect input JSON</summary><pre id="input"></pre></details>
+<p>Only the fixed EV-01 example is eligible for the separate ledger comparison. This inspector never posts a transfer.</p>
+</main><script>
+const el=id=>document.getElementById(id)
+function row(table,values){const r=el(table).insertRow();for(const v of values)r.insertCell().textContent=v}
+let base,version=0
+async function run(){
+ const token=++version, data=structuredClone(base), which=el('case').value
+ const [close,open,copy]=data.events
+ if(which==='gap')data.events=[open]
+ if(which==='reset')close.wh=copy.wh='90000'
+ if(which==='conflict')copy.wh='133001'
+ if(which==='forecast')data.tariffs[0].confirmed=false
+ if(which==='excluded')data.assignment.eligible=false
+ if(which==='split'){
+ const at='2026-12-01T02:00:00Z'
+ close.seq=copy.seq=3
+ data.events.push({...open,id:'interval',kind:'meter',seq:2,at,wh:'112000'})
+ data.tariffs.push({...data.tariffs[0],revision:2,from:at,rate:'1800000'})
+ data.tariffs[0].until=at
+ }
+ el('terms').textContent=data.tariffs.map(r=>(Number(r.rate)/100000)+'p/kWh · '+(r.confirmed?'confirmed':'forecast')).join(' / ')
+ el('input').textContent=JSON.stringify(data,null,2)
+ el('events').replaceChildren();el('postings').replaceChildren()
+ data.events.forEach((e,i)=>row('events',[i+1,e.kind,e.seq,e.at.slice(11,16),Number(e.wh).toLocaleString('en-GB')]))
+ for(const key of ['money','energy','digest','status'])el(key).textContent='—'
+ el('notice').textContent=''
+ try{
+ const res=await fetch('/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const plan=await res.json()
+ if(version!==token)return
+ if(!res.ok)throw Error(plan.error)
+ el('status').textContent=plan.creditStatus
+ el('digest').textContent=plan.evidence
+ for(const p of plan.postings){
+ row('postings',[p.debit,p.credit,p.asset,p.amount])
+ const n=Number(p.amount)/1e7
+ if(p.asset==='KWH')el('energy').textContent=n+' kWh'
+ else el('money').textContent='£'+n.toFixed(2)
+ }
+ }catch(e){if(version===token){el('notice').textContent=e.message;el('status').textContent='Withheld'}}
+}
+fetch('/fixture').then(r=>r.json()).then(data=>{base=data;el('run').onclick=run;el('case').onchange=run;run()}).catch(()=>el('notice').textContent='Fixture unavailable')
+fetch('/ledger').then(async r=>{if(!r.ok)return;const report=await r.json();el('ledger').textContent='Startup test · '+report.scenario+' · '+report.comparison;el('ledger').hidden=false})
+</script></body></html>
