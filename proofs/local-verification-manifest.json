@@ -1,0 +1,57 @@
+[
+  {
+    "name": "dilithium-session",
+    "repo": "dilithium",
+    "source": "specs/session.allium",
+    "initial": "specs/session.initial.json",
+    "required_yes": {
+      "Reconstruct": [
+        "complete",
+        "consistent"
+      ],
+      "Propose": [
+        "eligible",
+        "covered",
+        "exact"
+      ]
+    },
+    "required_state": {
+      "Reconstruct": {
+        "stage": "observed"
+      },
+      "Propose": {
+        "stage": "measured"
+      }
+    },
+    "stutter": [],
+    "mutations": [
+      {
+        "rule": "Reconstruct",
+        "remove": "    requires: complete = yes\n",
+        "bend_rejects": true
+      },
+      {
+        "rule": "Reconstruct",
+        "remove": "    requires: consistent = yes\n",
+        "bend_rejects": true
+      },
+      {
+        "rule": "Propose",
+        "remove": "    requires: eligible = yes\n",
+        "bend_rejects": true
+      },
+      {
+        "rule": "Propose",
+        "remove": "    requires: covered = yes\n",
+        "bend_rejects": true
+      },
+      {
+        "rule": "Propose",
+        "remove": "    requires: exact = yes\n",
+        "bend_rejects": true
+      }
+    ],
+    "source_sha256": "sha256:8c9b3aa0e44c023c5a1ce647f0663d466e825710f398b75452eac796bcfde1c8",
+    "initial_sha256": "sha256:0a050975cae4510aa8eeeefc4a1653405b0141736a4eb4c58e458cf4f6def76b"
+  }
+]
